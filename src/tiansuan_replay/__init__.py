@@ -14,6 +14,7 @@ from .models import (
     ThermalLedger,
     TimeLedger,
 )
+from .simulator import ReplaySimulator
 
 __all__ = [
     "Action",
@@ -21,6 +22,7 @@ __all__ = [
     "ContactWindow",
     "EnergyLedger",
     "Observation",
+    "ReplaySimulator",
     "SatelliteConfig",
     "Scenario",
     "SimulationResult",
