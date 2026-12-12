@@ -1,0 +1,63 @@
+{
+  "scenario_id": "two_window_hand_calc_v1",
+  "epoch_utc": "2026-01-01T00:00:00Z",
+  "horizon_s": 300.0,
+  "satellite": {
+    "p_idle_w": 2.0,
+    "p_compute_w": 10.0,
+    "p_tx_w": 5.0,
+    "t_init_c": 40.0,
+    "t_amb_c": 40.0,
+    "t_max_c": 70.0,
+    "heat_rate_c_per_s": 1.0,
+    "cool_rate_c_per_s": 0.5
+  },
+  "windows": [
+    {
+      "id": "W1",
+      "start_s": 60.0,
+      "end_s": 120.0,
+      "rate_mb_per_s": 1.0
+    },
+    {
+      "id": "W2",
+      "start_s": 200.0,
+      "end_s": 260.0,
+      "rate_mb_per_s": 1.0
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "arrival_s": 0.0,
+      "deadline_s": 120.0,
+      "raw_mb": 50.0,
+      "compute_s": 20.0,
+      "proc_mb": 10.0
+    },
+    {
+      "id": "T2",
+      "arrival_s": 10.0,
+      "deadline_s": 120.0,
+      "raw_mb": 50.0,
+      "compute_s": 20.0,
+      "proc_mb": 10.0
+    },
+    {
+      "id": "T3",
+      "arrival_s": 30.0,
+      "deadline_s": 260.0,
+      "raw_mb": 50.0,
+      "compute_s": 20.0,
+      "proc_mb": 10.0
+    },
+    {
+      "id": "T4",
+      "arrival_s": 140.0,
+      "deadline_s": 260.0,
+      "raw_mb": 50.0,
+      "compute_s": 20.0,
+      "proc_mb": 10.0
+    }
+  ]
+}

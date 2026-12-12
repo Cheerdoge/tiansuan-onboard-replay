@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Test & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Generated experiment outputs
+outputs/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

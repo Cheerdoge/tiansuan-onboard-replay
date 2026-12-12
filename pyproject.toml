@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tiansuan-onboard-replay"
+version = "0.1.0"
+description = "A4 onboard compute and downlink discrete-event replay simulator for OPEN-TianSuan"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
