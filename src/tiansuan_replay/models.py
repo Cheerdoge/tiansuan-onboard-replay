@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from enum import Enum
 import json
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,26 @@ class SatelliteConfig:
     t_max_c: float
     heat_rate_c_per_s: float
     cool_rate_c_per_s: float
+    initial_energy_j: float | None = None
+    reserve_energy_j: float = 0.0
+    nominal_tx_rate_mb_per_s: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.nominal_tx_rate_mb_per_s) or self.nominal_tx_rate_mb_per_s <= 0:
+            raise ValueError("nominal_tx_rate_mb_per_s must be positive and finite")
+        if not isfinite(self.reserve_energy_j) or self.reserve_energy_j < 0:
+            raise ValueError("reserve_energy_j must be non-negative and finite")
+        if self.initial_energy_j is None:
+            if self.reserve_energy_j:
+                raise ValueError("reserve_energy_j requires initial_energy_j")
+        elif not isfinite(self.initial_energy_j) or self.initial_energy_j < self.reserve_energy_j:
+            raise ValueError("initial_energy_j must be finite and at least reserve_energy_j")
+
+    @property
+    def energy_budget_j(self) -> float | None:
+        if self.initial_energy_j is None:
+            return None
+        return self.initial_energy_j - self.reserve_energy_j
 
 
 @dataclass(frozen=True)
@@ -113,6 +134,7 @@ class Observation:
     windows: tuple[ContactWindow, ...]
     compute_backlog_s: float
     committed_downlink_mb: float
+    horizon_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -189,10 +211,17 @@ class EnergyLedger:
     idle_j: float
     compute_j: float
     tx_j: float
+    budget_j: float | None = None
 
     @property
     def total_j(self) -> float:
         return self.idle_j + self.compute_j + self.tx_j
+
+    @property
+    def over_budget_j(self) -> float:
+        if self.budget_j is None:
+            return 0.0
+        return max(0.0, self.total_j - self.budget_j)
 
 
 @dataclass(frozen=True)
@@ -239,6 +268,7 @@ class SimulationResult:
             "energy_ledger": {
                 **asdict(self.energy_ledger),
                 "total_j": self.energy_ledger.total_j,
+                "over_budget_j": self.energy_ledger.over_budget_j,
             },
             "thermal_ledger": asdict(self.thermal_ledger),
         }

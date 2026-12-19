@@ -18,7 +18,7 @@ from .models import (
     ThermalLedger,
     TimeLedger,
 )
-from .policies.base import Policy
+from .policies.base import OfflinePolicy, Policy
 
 EPS = 1e-9
 
@@ -99,11 +99,18 @@ class ReplaySimulator:
             raise ValueError("Scenario horizon_s must be non-negative")
         self.scenario = scenario
 
-    def run(self, policy: Policy) -> SimulationResult:
+    @property
+    def replay_tasks(self) -> tuple[TaskSpec, ...]:
+        return tuple(t for t in self.scenario.tasks if t.arrival_s <= self.scenario.horizon_s + EPS)
+
+    def run(self, policy: Policy | OfflinePolicy) -> SimulationResult:
+        if isinstance(policy, OfflinePolicy):
+            return policy.solve(self)
+
         sat = self.scenario.satellite
         horizon_s = self.scenario.horizon_s
         windows = _validate_windows(self.scenario.windows, horizon_s)
-        tasks = [t for t in self.scenario.tasks if t.arrival_s <= horizon_s + EPS]
+        tasks = self.replay_tasks
         for t in tasks:
             if t.arrival_s < 0:
                 raise ValueError(f"Task {t.id} has negative arrival_s")
@@ -206,6 +213,7 @@ class ReplaySimulator:
                 windows=remaining_windows,
                 compute_backlog_s=compute_backlog_s,
                 committed_downlink_mb=committed_dl,
+                horizon_s=horizon_s,
             )
 
         def _expire_task(st: _TaskState) -> None:
@@ -405,6 +413,7 @@ class ReplaySimulator:
             idle_j=energy_idle_j,
             compute_j=energy_compute_j,
             tx_j=energy_tx_j,
+            budget_j=sat.energy_budget_j,
         )
         thermal_ledger = ThermalLedger(
             peak_temp_c=peak_temp_c,

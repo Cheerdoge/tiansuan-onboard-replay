@@ -1,9 +1,10 @@
-"""Week-1 demo runner: replay the two-window scenario and compare two policies."""
+"""Replay a scenario and compare online policies with a small-case offline oracle."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+from dataclasses import fields
 import json
 from pathlib import Path
 import sys
@@ -13,8 +14,14 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from tiansuan_replay import ReplaySimulator, Scenario, SimulationResult  # noqa: E402
-from tiansuan_replay.policies import DirectDownlinkPolicy, WindowOnlyPolicy  # noqa: E402
+from tiansuan_replay import ReplaySimulator, Scenario, SimulationResult, TaskRecord  # noqa: E402
+from tiansuan_replay.policies import (  # noqa: E402
+    DirectDownlinkPolicy,
+    JointPolicy,
+    OfflineOraclePolicy,
+    ThermalBatteryOnlyPolicy,
+    WindowOnlyPolicy,
+)
 
 
 def _fmt_interval(start: float | None, end: float | None) -> str:
@@ -24,21 +31,18 @@ def _fmt_interval(start: float | None, end: float | None) -> str:
 
 
 def _write_task_csv(path: Path, result: SimulationResult) -> None:
-    rows = [r.to_dict() for r in result.task_records]
-    if not rows:
-        return
     with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        writer = csv.DictWriter(fh, fieldnames=[field.name for field in fields(TaskRecord)])
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(r.to_dict() for r in result.task_records)
 
 
 def _print_comparison(results: list[SimulationResult]) -> None:
     print(f"Scenario: {results[0].scenario_id}")
-    print("=" * 78)
-    header = f"{'Metric':<30}" + "".join(f"{r.policy_name:>24}" for r in results)
+    header = f"{'Metric':<30}" + "".join(f"{r.policy_name:>22}" for r in results)
+    print("=" * len(header))
     print(header)
-    print("-" * 78)
+    print("-" * len(header))
 
     rows = [
         (
@@ -93,6 +97,17 @@ def _print_comparison(results: list[SimulationResult]) -> None:
             [f"{r.energy_ledger.total_j:.1f}" for r in results],
         ),
         (
+            "Energy budget (J)",
+            [
+                f"{r.energy_ledger.budget_j:g}" if r.energy_ledger.budget_j is not None else "-"
+                for r in results
+            ],
+        ),
+        (
+            "Over budget (J)",
+            [f"{r.energy_ledger.over_budget_j:.1f}" for r in results],
+        ),
+        (
             "Peak temp (C)",
             [f"{r.thermal_ledger.peak_temp_c:.1f}" for r in results],
         ),
@@ -102,7 +117,7 @@ def _print_comparison(results: list[SimulationResult]) -> None:
         ),
     ]
     for label, vals in rows:
-        print(f"{label:<30}" + "".join(f"{v:>24}" for v in vals))
+        print(f"{label:<30}" + "".join(f"{v:>22}" for v in vals))
 
     for res in results:
         print()
@@ -123,7 +138,7 @@ def _print_comparison(results: list[SimulationResult]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run A4 Week-1 two-window replay demo.")
+    parser = argparse.ArgumentParser(description="Compare A4 onboard replay policies.")
     parser.add_argument(
         "--scenario",
         type=Path,
@@ -140,8 +155,22 @@ def main() -> None:
 
     scenario = Scenario.from_json(args.scenario)
     sim = ReplaySimulator(scenario)
-    policies = [DirectDownlinkPolicy(), WindowOnlyPolicy()]
+    policies = [
+        DirectDownlinkPolicy(),
+        WindowOnlyPolicy(),
+        ThermalBatteryOnlyPolicy(),
+        JointPolicy(),
+    ]
     results = [sim.run(policy) for policy in policies]
+    oracle = OfflineOraclePolicy()
+    task_count = len(sim.replay_tasks)
+    if task_count <= oracle.max_tasks:
+        results.append(sim.run(oracle))
+    else:
+        print(
+            f"Skipping {oracle.name}: {task_count} tasks exceed limit {oracle.max_tasks}.",
+            file=sys.stderr,
+        )
 
     _print_comparison(results)
 
