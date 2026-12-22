@@ -13,16 +13,16 @@
     "cool_rate_c_per_s": 0.5,
     "initial_energy_j": 1500.0,
     "reserve_energy_j": 150.0,
-    "nominal_tx_rate_mb_per_s": 1.0
+    "nominal_tx_rate_bytes_per_s": 1000000.0
   },
   "windows": [
-    {"id": "W1", "start_s": 60, "end_s": 120, "rate_mb_per_s": 1},
-    {"id": "W2", "start_s": 200, "end_s": 260, "rate_mb_per_s": 1}
+    {"id": "W1", "start_s": 60, "end_s": 120, "rate_bytes_per_s": 1000000},
+    {"id": "W2", "start_s": 200, "end_s": 260, "rate_bytes_per_s": 1000000}
   ],
   "tasks": [
-    {"id": "T1", "arrival_s": 0,   "deadline_s": 120, "raw_mb": 50, "compute_s": 25, "proc_mb": 20},
-    {"id": "T2", "arrival_s": 10,  "deadline_s": 120, "raw_mb": 50, "compute_s": 10, "proc_mb": 10},
-    {"id": "T3", "arrival_s": 130, "deadline_s": 260, "raw_mb": 50, "compute_s": 5,  "proc_mb": 10},
-    {"id": "T4", "arrival_s": 140, "deadline_s": 260, "raw_mb": 50, "compute_s": 35, "proc_mb": 10}
+    {"id": "T1", "arrival_s": 0,   "deadline_s": 120, "raw_bytes": 50000000, "compute_s": 25, "proc_bytes": 20000000},
+    {"id": "T2", "arrival_s": 10,  "deadline_s": 120, "raw_bytes": 50000000, "compute_s": 10, "proc_bytes": 10000000},
+    {"id": "T3", "arrival_s": 130, "deadline_s": 260, "raw_bytes": 50000000, "compute_s": 5,  "proc_bytes": 10000000},
+    {"id": "T4", "arrival_s": 140, "deadline_s": 260, "raw_bytes": 50000000, "compute_s": 35, "proc_bytes": 10000000}
   ]
 }

@@ -17,13 +17,13 @@
       "id": "W1",
       "start_s": 60.0,
       "end_s": 120.0,
-      "rate_mb_per_s": 1.0
+      "rate_bytes_per_s": 1000000.0
     },
     {
       "id": "W2",
       "start_s": 200.0,
       "end_s": 260.0,
-      "rate_mb_per_s": 1.0
+      "rate_bytes_per_s": 1000000.0
     }
   ],
   "tasks": [
@@ -31,33 +31,33 @@
       "id": "T1",
       "arrival_s": 0.0,
       "deadline_s": 120.0,
-      "raw_mb": 50.0,
+      "raw_bytes": 50000000,
       "compute_s": 20.0,
-      "proc_mb": 10.0
+      "proc_bytes": 10000000
     },
     {
       "id": "T2",
       "arrival_s": 10.0,
       "deadline_s": 120.0,
-      "raw_mb": 50.0,
+      "raw_bytes": 50000000,
       "compute_s": 20.0,
-      "proc_mb": 10.0
+      "proc_bytes": 10000000
     },
     {
       "id": "T3",
       "arrival_s": 30.0,
       "deadline_s": 260.0,
-      "raw_mb": 50.0,
+      "raw_bytes": 50000000,
       "compute_s": 20.0,
-      "proc_mb": 10.0
+      "proc_bytes": 10000000
     },
     {
       "id": "T4",
       "arrival_s": 140.0,
       "deadline_s": 260.0,
-      "raw_mb": 50.0,
+      "raw_bytes": 50000000,
       "compute_s": 20.0,
-      "proc_mb": 10.0
+      "proc_bytes": 10000000
     }
   ]
 }

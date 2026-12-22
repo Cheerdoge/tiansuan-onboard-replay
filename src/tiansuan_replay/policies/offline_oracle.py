@@ -23,10 +23,11 @@ class _FixedPlan(Policy):
         return next(self._actions)
 
 
-def _score(result: SimulationResult) -> tuple[float, int, float, float]:
-    # Prefer budget-feasible plans. If none exist, minimize unavoidable excess.
+def _score(result: SimulationResult) -> tuple[float, int, int, float, float]:
+    # Prefer budget-feasible plans; maximize quality-qualified on-time deliveries first.
     return (
         round(result.energy_ledger.over_budget_j, 9),
+        -result.qualified_delivered_tasks,
         -result.delivered_tasks,
         round(result.thermal_ledger.over_temp_s, 9),
         round(result.energy_ledger.total_j, 9),

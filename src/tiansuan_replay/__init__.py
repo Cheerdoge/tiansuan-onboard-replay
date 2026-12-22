@@ -1,6 +1,17 @@
 """OPEN-TianSuan A4: Onboard compute and downlink discrete-event replay simulator."""
 
+from .adapters import (
+    A3PairedTaskProfile,
+    inspect_a1_telemetry_csv,
+    instantiate_tasks_from_a3,
+    load_a1_satellite_config,
+    load_a2_windows,
+    load_a3_task_profiles,
+    load_scenario,
+)
 from .models import (
+    BYTE_EPS,
+    TIME_EPS,
     Action,
     ByteLedger,
     ContactWindow,
@@ -13,11 +24,17 @@ from .models import (
     TaskSpec,
     ThermalLedger,
     TimeLedger,
+    format_utc,
+    offset_s_to_utc,
+    parse_utc,
+    utc_to_offset_s,
 )
 from .simulator import ReplaySimulator
 
 __all__ = [
+    "A3PairedTaskProfile",
     "Action",
+    "BYTE_EPS",
     "ByteLedger",
     "ContactWindow",
     "EnergyLedger",
@@ -26,8 +43,19 @@ __all__ = [
     "SatelliteConfig",
     "Scenario",
     "SimulationResult",
+    "TIME_EPS",
     "TaskRecord",
     "TaskSpec",
     "ThermalLedger",
     "TimeLedger",
+    "format_utc",
+    "inspect_a1_telemetry_csv",
+    "instantiate_tasks_from_a3",
+    "load_a1_satellite_config",
+    "load_a2_windows",
+    "load_a3_task_profiles",
+    "load_scenario",
+    "offset_s_to_utc",
+    "parse_utc",
+    "utc_to_offset_s",
 ]
