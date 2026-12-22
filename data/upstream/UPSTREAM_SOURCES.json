@@ -1,0 +1,26 @@
+{
+  "a2_contact_windows": {
+    "repository": "https://github.com/Dailiduzhou/gs-contact-window",
+    "git_commit": "169997a720a17a2b1e814625b7738c4f0b663e17",
+    "files": {
+      "a2_iss_bj_3d/windows.csv": "025f29a458e5242933a29905668eefa7e24b97245c8c2d29697e05e8da0f7ed7",
+      "a2_iss_bj_3d/metadata.json": "af0f5a6b6938d7e9e2db795acd4cd746f4cfeccb7e6063dcb75d21b979f8d22c"
+    }
+  },
+  "a3_task_bench": {
+    "repository": "https://github.com/dailiduzhou/rs-task-bench",
+    "git_commit": "7ae19b1112373dec2e43d5caf531dcc6e9cfcacc",
+    "files": {
+      "a3_run_a3/task_costs.csv": "841f9dd1f4215ebb19bb849850929371f31e14a40509f2f345f7d09c26dc0972",
+      "a3_run_a3/latency_repeatability.csv": "ecb8ed5bb2759a5779ad65e14a37e63ce15d7089cb0d9ca90440c6f672e9bef8",
+      "a3_run_a3/device_and_run_metadata.json": "a8078d657efce018e88cf44ec58c323f6e09b397ce7f30587c0b976a4fae2114"
+    }
+  },
+  "a1_thermal_model": {
+    "status": "pending_upstream_delivery",
+    "placeholder_files": [
+      "data/week2/a1_synthetic_thermal.json",
+      "data/week2/a1_telemetry_placeholder.csv"
+    ]
+  }
+}

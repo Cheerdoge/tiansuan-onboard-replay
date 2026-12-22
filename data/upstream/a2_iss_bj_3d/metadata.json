@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-12-17T02:09:13.744311Z",
+  "tool_version": "0.1.0",
+  "git_commit": "561f1d0",
+  "geometry_source": {
+    "propagator": "skyfield (sgp4)",
+    "earth_model": "WGS84",
+    "timescale": "skyfield builtin UTC",
+    "refraction": "none (geometric elevation)"
+  },
+  "orbit_input": {
+    "source_name": "ISS TLE archived by Spire Global (pypredict)",
+    "file": "data/samples/sample_leo.tle",
+    "sha256": "6b0acaae84bb01777eea2736636dadd00bd177e773d6885d6c7b2d5ac2febdc7",
+    "norad_id": 25544,
+    "tle_epoch_utc": "2023-04-06T04:31:22.156036Z",
+    "tle_age_days_at_mid": 1.3115491199537037
+  },
+  "simulation_window": {
+    "start_utc": "2023-04-06T00:00:00Z",
+    "end_utc": "2023-04-09T00:00:00Z"
+  },
+  "capacity_assumptions_snapshot": {
+    "profiles": {
+      "x_band_const_5mbps": {
+        "model": "constant_rate",
+        "description": "恒定 5 Mbps X 频段下行，含 15s 建链与 5s 断链开销，协议效率 90%",
+        "setup_overhead_s": 15.0,
+        "teardown_overhead_s": 5.0,
+        "protocol_efficiency": 0.9,
+        "effective_rate_bps": 5000000.0
+      },
+      "x_band_amc_v1": {
+        "model": "elevation_step_amc",
+        "description": "按仰角分三档自适应速率，含 15s 建链与 5s 断链开销，协议效率 90%",
+        "setup_overhead_s": 15.0,
+        "teardown_overhead_s": 5.0,
+        "protocol_efficiency": 0.9,
+        "steps": [
+          {
+            "min_elev_deg": 10.0,
+            "rate_bps": 2000000.0
+          },
+          {
+            "min_elev_deg": 25.0,
+            "rate_bps": 5000000.0
+          },
+          {
+            "min_elev_deg": 45.0,
+            "rate_bps": 10000000.0
+          }
+        ]
+      }
+    }
+  },
+  "warnings": []
+}

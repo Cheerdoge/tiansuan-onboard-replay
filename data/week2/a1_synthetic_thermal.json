@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "device_id": "payload_soc_sim_v1",
+  "model_type": "piecewise_linear_rc_placeholder",
+  "prediction_step_s": 60.0,
+  "data_source": "synthetic",
+  "source_note": "Synthetic thermal and power parameters used while A1 BUPT-1 telemetry alignment is pending.",
+  "gap_notes": [
+    "A1 BUPT-1 cleaned telemetry table and 5-minute holdout thermal model were not yet ready at Week-2 integration time.",
+    "Initial payload temperature t_init_c is read from a1_telemetry_placeholder.csv via the reserved A1 CSV interface."
+  ],
+  "satellite": {
+    "p_idle_w": 1.5,
+    "p_compute_w": 6.5,
+    "p_tx_w": 4.0,
+    "t_init_c": null,
+    "t_amb_c": 40.0,
+    "t_max_c": 70.0,
+    "heat_rate_c_per_s": 0.8,
+    "cool_rate_c_per_s": 0.4,
+    "initial_energy_j": 15000.0,
+    "reserve_energy_j": 1500.0,
+    "nominal_tx_rate_bytes_per_s": 140.0
+  }
+}

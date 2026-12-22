@@ -1,0 +1,48 @@
+{
+  "manifest_type": "group_a_bundle",
+  "scenario_id": "week2_a2a3_shifted_window_v1",
+  "description": "Week-2 equal-capacity shifted-window scenario: identical 10 tasks, deadlines, budget, and 92,000-byte total window capacity as scene1_baseline, with contact windows shifted +210 s.",
+  "epoch_utc": "2023-04-06T02:40:00Z",
+  "end_utc": "2023-04-06T04:35:00Z",
+  "upstream": {
+    "a1": {
+      "config_file": "a1_synthetic_thermal.json",
+      "telemetry_csv": "a1_telemetry_placeholder.csv"
+    },
+    "a2": {
+      "windows_csv": "../upstream/a2_iss_bj_3d/windows.csv",
+      "metadata_file": "../upstream/a2_iss_bj_3d/metadata.json",
+      "station_id": "BJ_GS",
+      "window_ids": ["W0001", "W0002"],
+      "time_shift_s": 210.0,
+      "capacity_override_bytes": {
+        "W0001": 46000,
+        "W0002": 46000
+      }
+    },
+    "a3": {
+      "task_costs_csv": "../upstream/a3_run_a3/task_costs.csv",
+      "metadata_file": "../upstream/a3_run_a3/device_and_run_metadata.json",
+      "direct_mode": "direct_png",
+      "proc_mode": "compress_jpeg_q60",
+      "quality_threshold": 0.6,
+      "energy_policy": "measured_only"
+    }
+  },
+  "task_schedule": [
+    {"task_id": "S2V_0002", "arrival_utc": "2023-04-06T02:40:30Z", "deadline_utc": "2023-04-06T02:51:00Z"},
+    {"task_id": "S2V_0008", "arrival_utc": "2023-04-06T02:41:00Z", "deadline_utc": "2023-04-06T02:51:00Z"},
+    {"task_id": "S2V_0015", "arrival_utc": "2023-04-06T02:41:30Z", "deadline_utc": "2023-04-06T02:51:00Z"},
+    {"task_id": "S2V_0016", "arrival_utc": "2023-04-06T02:42:00Z", "deadline_utc": "2023-04-06T02:51:00Z"},
+    {"task_id": "S2V_0037", "arrival_utc": "2023-04-06T02:42:30Z", "deadline_utc": "2023-04-06T02:51:00Z"},
+    {"task_id": "S2V_0022", "arrival_utc": "2023-04-06T04:16:00Z", "deadline_utc": "2023-04-06T04:28:00Z"},
+    {"task_id": "S2V_0044", "arrival_utc": "2023-04-06T04:16:30Z", "deadline_utc": "2023-04-06T04:28:00Z"},
+    {"task_id": "S2V_0030", "arrival_utc": "2023-04-06T04:17:00Z", "deadline_utc": "2023-04-06T04:28:00Z"},
+    {"task_id": "S2V_0038", "arrival_utc": "2023-04-06T04:17:30Z", "deadline_utc": "2023-04-06T04:28:00Z"},
+    {"task_id": "S2V_0059", "arrival_utc": "2023-04-06T04:18:00Z", "deadline_utc": "2023-04-06T04:28:00Z"}
+  ],
+  "notes": [
+    "Total contact-window capacity is held strictly constant at 92,000 bytes (46,000 + 46,000 bytes).",
+    "Both contact windows are shifted later by +210 s so part of each pass extends beyond the batch deadline (02:51:00Z and 04:28:00Z), testing sensitivity to window timing."
+  ]
+}
