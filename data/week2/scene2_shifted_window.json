@@ -1,13 +1,23 @@
 {
   "manifest_type": "group_a_bundle",
-  "scenario_id": "week2_a2a3_shifted_window_v1",
-  "description": "Week-2 equal-capacity shifted-window scenario: identical 10 tasks, deadlines, budget, and 92,000-byte total window capacity as scene1_baseline, with contact windows shifted +210 s.",
+  "scenario_id": "week2_a1a2a3_shifted_window_v1",
+  "description": "Week-2 equal-capacity shifted-window scenario: identical A1 ATLAS_B thermal model, 10 A3 tasks, deadlines, 27,500 J budget, and 92,000-byte total window capacity as scene1_baseline, with A2 contact windows shifted +210 s.",
   "epoch_utc": "2023-04-06T02:40:00Z",
   "end_utc": "2023-04-06T04:35:00Z",
   "upstream": {
     "a1": {
-      "config_file": "a1_synthetic_thermal.json",
-      "telemetry_csv": "a1_telemetry_placeholder.csv"
+      "config_file": "../upstream/a1_bupt1/week2_model.json",
+      "telemetry_csv": "../upstream/a1_bupt1/a4_sample.csv",
+      "device": "ATLAS_B",
+      "overrides": {
+        "p_idle_w": 3.5,
+        "p_compute_w": 4.5,
+        "p_tx_w": 4.0,
+        "t_max_c": 70.0,
+        "initial_energy_j": 30000.0,
+        "reserve_energy_j": 2500.0,
+        "nominal_tx_rate_bytes_per_s": 140.0
+      }
     },
     "a2": {
       "windows_csv": "../upstream/a2_iss_bj_3d/windows.csv",

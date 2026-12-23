@@ -1,4 +1,14 @@
 {
+  "a1_thermal_model": {
+    "repository": "https://github.com/Aivitr/tiansuan-a1-thermal-model",
+    "git_commit": "d0f5aadf290d114157a4bf954f29fc8e9b8a1847",
+    "files": {
+      "a1_bupt1/week2_model.json": "6662858aeba2b5219c1e9e86bcd50fe886fb8e13e973da82116c97e1834baeda",
+      "a1_bupt1/a4_sample.csv": "5027cc75806db7b6004bd1337e64681b67a0bf77131b99f4a1cc271a8df14937",
+      "a1_bupt1/week2_errors.csv": "9b1ec849191e3f918349c0902d74d6a375785318720e145d63ce7bda583a6424",
+      "a1_bupt1/models.json": "08127ba1e6cfe86e63d23461165fc6c17642805774ff3d17ac45956baf1e57e4"
+    }
+  },
   "a2_contact_windows": {
     "repository": "https://github.com/Dailiduzhou/gs-contact-window",
     "git_commit": "169997a720a17a2b1e814625b7738c4f0b663e17",
@@ -15,12 +25,5 @@
       "a3_run_a3/latency_repeatability.csv": "ecb8ed5bb2759a5779ad65e14a37e63ce15d7089cb0d9ca90440c6f672e9bef8",
       "a3_run_a3/device_and_run_metadata.json": "a8078d657efce018e88cf44ec58c323f6e09b397ce7f30587c0b976a4fae2114"
     }
-  },
-  "a1_thermal_model": {
-    "status": "pending_upstream_delivery",
-    "placeholder_files": [
-      "data/week2/a1_synthetic_thermal.json",
-      "data/week2/a1_telemetry_placeholder.csv"
-    ]
   }
 }

@@ -1,13 +1,23 @@
 {
   "manifest_type": "group_a_bundle",
-  "scenario_id": "week2_a2a3_baseline_v1",
-  "description": "Week-2 baseline 10-task scenario combining A2 ISS-Beijing passes (W0001, W0002), A3 Sentinel-2 paired task measurements, and A1 synthetic thermal/power placeholder.",
+  "scenario_id": "week2_a1a2a3_baseline_v1",
+  "description": "Week-2 baseline 10-task scenario integrating real A1 BUPT-1 ATLAS_B thermal model & telemetry, A2 ISS-Beijing passes (W0001, W0002), and A3 Sentinel-2 paired task measurements.",
   "epoch_utc": "2023-04-06T02:40:00Z",
   "end_utc": "2023-04-06T04:35:00Z",
   "upstream": {
     "a1": {
-      "config_file": "a1_synthetic_thermal.json",
-      "telemetry_csv": "a1_telemetry_placeholder.csv"
+      "config_file": "../upstream/a1_bupt1/week2_model.json",
+      "telemetry_csv": "../upstream/a1_bupt1/a4_sample.csv",
+      "device": "ATLAS_B",
+      "overrides": {
+        "p_idle_w": 3.5,
+        "p_compute_w": 4.5,
+        "p_tx_w": 4.0,
+        "t_max_c": 70.0,
+        "initial_energy_j": 30000.0,
+        "reserve_energy_j": 2500.0,
+        "nominal_tx_rate_bytes_per_s": 140.0
+      }
     },
     "a2": {
       "windows_csv": "../upstream/a2_iss_bj_3d/windows.csv",
@@ -42,9 +52,9 @@
     {"task_id": "S2V_0059", "arrival_utc": "2023-04-06T04:18:00Z", "deadline_utc": "2023-04-06T04:28:00Z"}
   ],
   "notes": [
+    "Thermal dynamics use A1's fitted BUPT-1 ATLAS_B first-order RC model (week2_model.json) with initial chip temperature 17.0 C read from a4_sample.csv; idle=3.5 W and active=8.0 W (3.5+4.5 W) match ATLAS_B's validated 3.45-12.54 W range and a4_sample.csv mean power (~8.05 W). Because A1 reports chip_threshold_c=null for ATLAS_B, t_max_c=70.0 C is explicitly configured as a scenario assumption.",
     "Pass geometry (W0001, W0002 over BJ_GS) is propagated from ISS TLE NORAD 25544 by A2.",
     "Per-task input/output bytes, latency_s, and quality_f1 are taken verbatim without scaling from A3 task_costs.csv.",
-    "Subchannel payload quota is configured to 46,000 bytes per pass (92,000 bytes total) to reflect a low-rate remote-sensing telemetry subchannel matching single-tile payload sizes.",
-    "Quality qualification threshold is fixed at F1 >= 0.60."
+    "Subchannel payload quota is configured to 46,000 bytes per pass (92,000 bytes total) with quality threshold F1 >= 0.60."
   ]
 }

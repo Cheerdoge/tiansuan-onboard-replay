@@ -1,0 +1,57 @@
+{
+  "device": "ATLAS_B",
+  "step_s": 60,
+  "experiment": "EX2_200B_Sun_FULL_1T_180",
+  "train_end_utc": "2023-06-29T05:30:00Z",
+  "horizon_s": 300,
+  "min_samples_per_minute": 54,
+  "retention": 0.9303765344294959,
+  "power_coeff": 0.21339095673856706,
+  "intercept": 0.8169750630960655,
+  "task_coeff": 0.0,
+  "audit": {
+    "experiment_id": "EX2_200B_Sun_FULL_1T_180",
+    "device": "ATLAS_B",
+    "workload": "FULL/1T",
+    "observed_seconds": 16930,
+    "missing_seconds": 0,
+    "missing_chip_temp": 0,
+    "missing_surface_temp": 8465,
+    "missing_current": 0,
+    "zero_current": 59,
+    "observed_intervals_s": {
+      "1": 16929
+    },
+    "start_utc": "2023-06-29T02:58:23+00:00",
+    "end_utc": "2023-06-29T07:40:32+00:00",
+    "task_records": 4098,
+    "timestamped_task_records": 4098,
+    "timestamped_task_index_matches": 4098
+  },
+  "revision": "951b41521351d535b7c2354916d9c4991602e8c7",
+  "inputs": {
+    "id": "EX2_200B_Sun_FULL_1T_180",
+    "device": "ATLAS_B",
+    "workload": "FULL/1T",
+    "series": "figure3",
+    "telemetry": {
+      "path": "Temperature-Power-Variations/Data/sat_atlas_infer/EX2_200B_Sun_FULL_1T_180.csv",
+      "sha256": "573661a84574096411c75ffb6d8f4e18218137b9ae843d2e4cee17e1d033927f"
+    },
+    "tasks": {
+      "path": "Temperature-Overheating/Data/sat_atlas_infer/200B_Sun_FULL_1T_180.json",
+      "sha256": "6d3e3380a33317f78aea81d8f00af4df14d8c61b71476cb82476fb8e4c68460b"
+    }
+  },
+  "first_test_utc": "2023-06-29T05:31:00+00:00",
+  "sha256": {
+    "week2.py": "864dd1a3f667cc3a825de95f0a2672d53b122dfbd73c4647b9bb20307521b288",
+    "a1/clean.py": "270191c1f7f7eae38a8a97db55bcac0a22ce6ac5868de323537b4a6db7e5823c",
+    "a1/model.py": "6395b2ef4a7924bb624c9815e4960c52d13a0a8ea8ee1810388c458ea9cb86c1",
+    "a1/sources.py": "22bd15ff4f69f748d100b03101d2ede1f0a23af66c006b711cf3633a75a7b527",
+    "data/week2.json": "3c115a4a996be29c72bf89b3df5198a3410dc9f63f6f0ad9d02b44464a60361e",
+    "data/model_sources.json": "1cf0e4553a2f29122854d5481f28e9a2c497d80fb346a45814eabd6715ec0a3d",
+    "data/experiment_config.json": "8a8d49afd55c480b06b0225bbd658b8d097d6dc3f009fd32fb57a0188c308500",
+    "uv.lock": "29e76191d7e82d005ab081bc0337282c440d32e483cf9e179188b4ee7da34f59"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "ATLAS_B": {
+    "retention": 0.9519077111862208,
+    "power_coeff": 0.30416860292754294,
+    "intercept": -0.6448464295030042,
+    "task_coeff": 0.0,
+    "step_minutes": 1,
+    "training_experiments": [
+      "EX2_200B_Sun_FULL_1T_180",
+      "EX2_200B_Sun_FULL_4T_180",
+      "EX2_200B_Sun_HIGH_1T_180",
+      "EX2_200B_Sun_HIGH_4T_180",
+      "EX2_200B_Sun_LOW_1T_180",
+      "EX2_200B_Sun_LOW_4T_180",
+      "EX2_200B_Sun_MIDDLE_1T_180",
+      "EX2_200B_Sun_MIDDLE_4T_180"
+    ],
+    "training_workloads": [
+      "FULL/1T",
+      "FULL/4T",
+      "HIGH/1T",
+      "HIGH/4T",
+      "LOW/1T",
+      "LOW/4T",
+      "MIDDLE/1T",
+      "MIDDLE/4T"
+    ],
+    "training_power_min_w": 3.452533333333333,
+    "training_power_max_w": 12.543666666666669,
+    "training_power_p05_w": 6.719533333333333,
+    "training_power_p95_w": 10.038563333333329,
+    "chip_threshold_c": null
+  },
+  "PI_A": {
+    "retention": 0.813575136799003,
+    "power_coeff": 3.0573764062722626,
+    "intercept": 0.8527290926247055,
+    "task_coeff": 0.0,
+    "step_minutes": 1,
+    "training_experiments": [
+      "EX2_PiA_Sun_1C_StressTest_180",
+      "EX2_PiA_Sun_2C_StressTest_180",
+      "EX2_PiA_Sun_3C_StressTest_180",
+      "EX2_PiA_Sun_4C_StressTest_180"
+    ],
+    "training_workloads": [
+      "stress/1C",
+      "stress/2C",
+      "stress/3C",
+      "stress/4C"
+    ],
+    "training_power_min_w": 1.87,
+    "training_power_max_w": 5.4281,
+    "training_power_p05_w": 2.0811399999999995,
+    "training_power_p95_w": 4.8722,
+    "chip_threshold_c": 80.0
+  }
+}

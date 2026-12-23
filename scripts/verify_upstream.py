@@ -1,4 +1,4 @@
-"""Verify full unscaled ingestion of upstream A2 and A3 delivery tables and A1 reserved interface."""
+"""Verify full unscaled ingestion of upstream A1, A2, and A3 delivery artifacts."""
 
 from __future__ import annotations
 
@@ -22,7 +22,25 @@ from tiansuan_replay.adapters import (  # noqa: E402
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Verify full unscaled A4 ingestion of A2 windows, A3 task_costs, and A1 placeholder."
+        description="Verify full unscaled A4 ingestion of A1 BUPT-1 thermal models, A2 windows, and A3 task_costs."
+    )
+    parser.add_argument(
+        "--a1-week2-model",
+        type=Path,
+        default=ROOT_DIR / "data" / "upstream" / "a1_bupt1" / "week2_model.json",
+        help="Path to A1 Week-2 model.json.",
+    )
+    parser.add_argument(
+        "--a1-telemetry",
+        type=Path,
+        default=ROOT_DIR / "data" / "upstream" / "a1_bupt1" / "a4_sample.csv",
+        help="Path to A1 a4_sample.csv.",
+    )
+    parser.add_argument(
+        "--a1-full-models",
+        type=Path,
+        default=ROOT_DIR / "data" / "upstream" / "a1_bupt1" / "models.json",
+        help="Path to A1 dual-device models.json (optional check if file exists).",
     )
     parser.add_argument(
         "--a2-windows",
@@ -35,18 +53,6 @@ def main() -> None:
         type=Path,
         default=ROOT_DIR / "data" / "upstream" / "a3_run_a3" / "task_costs.csv",
         help="Path to A3 task_costs.csv.",
-    )
-    parser.add_argument(
-        "--a1-config",
-        type=Path,
-        default=ROOT_DIR / "data" / "week2" / "a1_synthetic_thermal.json",
-        help="Path to A1 thermal config JSON.",
-    )
-    parser.add_argument(
-        "--a1-telemetry",
-        type=Path,
-        default=ROOT_DIR / "data" / "week2" / "a1_telemetry_placeholder.csv",
-        help="Path to A1 telemetry CSV.",
     )
     parser.add_argument(
         "--quality-threshold",
@@ -62,15 +68,58 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    sat, a1_prov = load_a1_satellite_config(
-        args.a1_config, telemetry_csv_path=args.a1_telemetry
+    # 1. Verify A1 Week-2 handoff model + 60-row telemetry sample.
+    sat_w2, a1_w2_prov = load_a1_satellite_config(
+        args.a1_week2_model,
+        telemetry_csv_path=args.a1_telemetry,
+        overrides={"p_idle_w": 3.5, "p_compute_w": 4.5, "p_tx_w": 4.0, "t_max_c": 70.0},
     )
+    assert sat_w2.thermal_model is not None
+    five_min_pred_c = sat_w2.thermal_model.predict_temp_c(
+        sat_w2.t_init_c, power_w=8.228, dt_s=300.0
+    )
+
+    # Also verify dual-device models.json (ATLAS_B and PI_A) when present.
+    dual_models_check = {}
+    if args.a1_full_models.is_file():
+        sat_atlas, prov_atlas = load_a1_satellite_config(
+            args.a1_full_models,
+            telemetry_csv_path=args.a1_telemetry,
+            device="ATLAS_B",
+            overrides={"p_idle_w": 3.5, "p_compute_w": 4.5, "t_max_c": 70.0},
+        )
+        sat_pia, prov_pia = load_a1_satellite_config(
+            args.a1_full_models,
+            device="PI_A",
+            overrides={"p_idle_w": 2.0, "p_compute_w": 3.0},
+        )
+        assert sat_atlas.thermal_model is not None and sat_pia.thermal_model is not None
+        dual_models_check = {
+            "ATLAS_B": {
+                "t_init_c": sat_atlas.t_init_c,
+                "t_max_c": sat_atlas.t_max_c,
+                "pred_15min_at_8w_c": round(
+                    sat_atlas.thermal_model.predict_temp_c(25.0, 8.0, 900.0), 6
+                ),
+                "warnings": prov_atlas["warnings"],
+            },
+            "PI_A": {
+                "t_init_c": round(sat_pia.t_init_c, 4),
+                "t_max_c": sat_pia.t_max_c,
+                "active_equilibrium_at_5w_c": round(
+                    sat_pia.thermal_model.equilibrium_temp_c(5.0), 4
+                ),
+                "warnings": prov_pia["warnings"],
+            },
+        }
+
+    # 2. Verify A2 contact windows.
     windows, epoch_utc, a2_prov = load_a2_windows(args.a2_windows)
+
+    # 3. Verify A3 paired task costs and energy source branches.
     profiles, a3_prov = load_a3_task_profiles(
         args.a3_costs, quality_threshold=args.quality_threshold
     )
-
-    # Check all three energy_policy branches across all 20 frozen A3 tasks.
     dummy_schedule = [
         {"task_id": tid, "arrival_s": idx * 10.0, "deadline_s": 3600.0}
         for idx, tid in enumerate(profiles.keys())
@@ -102,9 +151,12 @@ def main() -> None:
     report = {
         "epoch_utc": epoch_utc,
         "a1_check": {
-            "t_init_c": sat.t_init_c,
-            "energy_budget_j": sat.energy_budget_j,
-            "provenance": a1_prov,
+            "week2_handoff": {
+                "t_init_c": sat_w2.t_init_c,
+                "five_min_rollout_at_8_228w_c": round(five_min_pred_c, 6),
+                "provenance": a1_w2_prov,
+            },
+            "dual_device_models": dual_models_check,
         },
         "a2_check": a2_prov,
         "a3_check": {
@@ -118,7 +170,18 @@ def main() -> None:
     with args.out.open("w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2, ensure_ascii=False)
 
-    print(f"A1 loaded: device={a1_prov['device_id']} source={a1_prov['data_source']} t_init_c={sat.t_init_c} C")
+    telem = a1_w2_prov["telemetry_inspection"]
+    print(
+        f"A1 loaded: device={a1_w2_prov['device_id']} source={a1_w2_prov['data_source']} "
+        f"rows={telem['total_rows']} (surface_missing={telem.get('missing_surface_temp_rows')}) "
+        f"t_init_c={sat_w2.t_init_c} C, 5-min@8.228W={five_min_pred_c:.4f} C"
+    )
+    if dual_models_check:
+        print(
+            f"A1 dual models: ATLAS_B 15-min@8W={dual_models_check['ATLAS_B']['pred_15min_at_8w_c']:.4f} C, "
+            f"PI_A t_max={dual_models_check['PI_A']['t_max_c']} C "
+            f"(eq@5W={dual_models_check['PI_A']['active_equilibrium_at_5w_c']:.2f} C)"
+        )
     print(
         f"A2 loaded: {a2_prov['active_windows_loaded']}/{a2_prov['total_rows_read']} windows, "
         f"stations={a2_prov['stations']}, total_capacity={a2_prov['total_capacity_bytes']:.0f} B"
