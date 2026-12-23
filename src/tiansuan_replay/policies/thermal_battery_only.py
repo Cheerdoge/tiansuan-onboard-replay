@@ -9,7 +9,7 @@ from .base import Policy
 def can_compress(task: TaskSpec, obs: Observation) -> bool:
     """Assume queued computations run back to back without cooling."""
     compute_s = obs.compute_backlog_s + task.compute_s
-    peak_c = obs.temp_c + obs.satellite.heat_rate_c_per_s * compute_s
+    peak_c = obs.satellite.predict_compute_peak_c(obs.temp_c, compute_s)
     return (
         task.effective_proc_bytes < task.raw_bytes - BYTE_EPS
         and peak_c <= obs.t_max_c + TIME_EPS

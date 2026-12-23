@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 import json
-from math import isfinite
+from math import isfinite, log
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +68,93 @@ class Action(str, Enum):
 
 
 @dataclass(frozen=True)
+class FirstOrderThermalModel:
+    """Continuous-time extension of A1's fitted first-order RC chip temperature model.
+
+    Matches `a1.model.ThermalModel.step`:
+        T_eq(P) = (intercept + power_coeff * P + task_coeff * task_fraction) / (1 - retention)
+        T(t0 + dt_s) = r**(dt_s / step_s) * T0 + (1 - r**(dt_s / step_s)) * T_eq(P)
+    where `P` is total device input power (idle + active compute power, in W).
+    """
+
+    retention: float
+    power_coeff: float
+    intercept: float
+    step_s: float = 60.0
+    task_coeff: float = 0.0
+    device: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.retention) or not (0.0 < self.retention < 1.0):
+            raise ValueError("FirstOrderThermalModel.retention must be finite and in (0, 1)")
+        if not isfinite(self.power_coeff) or self.power_coeff < 0.0:
+            raise ValueError("FirstOrderThermalModel.power_coeff must be non-negative and finite")
+        if not isfinite(self.intercept) or not isfinite(self.task_coeff):
+            raise ValueError("FirstOrderThermalModel intercept and task_coeff must be finite")
+        if not isfinite(self.step_s) or self.step_s <= 0.0:
+            raise ValueError("FirstOrderThermalModel.step_s must be positive and finite")
+
+    def equilibrium_temp_c(self, power_w: float, task_fraction: float = 0.0) -> float:
+        heat = self.intercept + self.power_coeff * power_w + self.task_coeff * task_fraction
+        return heat / (1.0 - self.retention)
+
+    def predict_temp_c(
+        self, temp_c: float, power_w: float, dt_s: float, task_fraction: float = 0.0
+    ) -> float:
+        if dt_s < 0.0:
+            raise ValueError("dt_s must be non-negative")
+        if dt_s == 0.0:
+            return temp_c
+        retained = self.retention ** (dt_s / self.step_s)
+        eq_c = self.equilibrium_temp_c(power_w, task_fraction)
+        return retained * temp_c + (1.0 - retained) * eq_c
+
+    def advance(
+        self,
+        temp_c: float,
+        power_w: float,
+        dt_s: float,
+        t_max_c: float,
+        task_fraction: float = 0.0,
+    ) -> tuple[float, float, float]:
+        """Advance by `dt_s` seconds and return `(next_temp_c, peak_temp_c, over_temp_s)`."""
+        if dt_s <= TIME_EPS:
+            return temp_c, temp_c, 0.0
+
+        t0 = temp_c
+        eq_c = self.equilibrium_temp_c(power_w, task_fraction)
+        t1 = self.predict_temp_c(t0, power_w, dt_s, task_fraction)
+        peak_c = max(t0, t1)
+
+        if abs(t1 - t0) <= 1e-12 or abs(t0 - eq_c) <= 1e-12:
+            over_s = dt_s if t0 > t_max_c else 0.0
+        elif t1 > t0:
+            # Monotonically heating toward eq_c > t1 > t0.
+            if t1 <= t_max_c:
+                over_s = 0.0
+            elif t0 >= t_max_c:
+                over_s = dt_s
+            else:
+                ratio = (t_max_c - eq_c) / (t0 - eq_c)
+                t_cross = self.step_s * log(ratio) / log(self.retention)
+                t_cross = min(dt_s, max(0.0, t_cross))
+                over_s = dt_s - t_cross
+        else:
+            # Monotonically cooling toward eq_c < t1 < t0.
+            if t0 <= t_max_c:
+                over_s = 0.0
+            elif t1 >= t_max_c:
+                over_s = dt_s
+            else:
+                ratio = (t_max_c - eq_c) / (t0 - eq_c)
+                t_cross = self.step_s * log(ratio) / log(self.retention)
+                t_cross = min(dt_s, max(0.0, t_cross))
+                over_s = t_cross
+
+        return t1, peak_c, over_s
+
+
+@dataclass(frozen=True)
 class SatelliteConfig:
     """Power and thermal parameters for the satellite payload (W, °C, J, B/s)."""
 
@@ -75,13 +162,14 @@ class SatelliteConfig:
     p_compute_w: float
     p_tx_w: float
     t_init_c: float
-    t_amb_c: float
-    t_max_c: float
-    heat_rate_c_per_s: float
-    cool_rate_c_per_s: float
+    t_amb_c: float = 40.0
+    t_max_c: float = 70.0
+    heat_rate_c_per_s: float = 0.0
+    cool_rate_c_per_s: float = 0.0
     initial_energy_j: float | None = None
     reserve_energy_j: float = 0.0
     nominal_tx_rate_bytes_per_s: float = 1_000_000.0
+    thermal_model: FirstOrderThermalModel | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -102,6 +190,55 @@ class SatelliteConfig:
         if self.initial_energy_j is None:
             return None
         return self.initial_energy_j - self.reserve_energy_j
+
+    def predict_compute_peak_c(self, temp_c: float, compute_s: float) -> float:
+        """Predict peak chip temperature if continuous computation runs for `compute_s`."""
+        if self.thermal_model is not None:
+            active_power_w = self.p_idle_w + self.p_compute_w
+            end_c = self.thermal_model.predict_temp_c(
+                temp_c, active_power_w, compute_s, task_fraction=1.0
+            )
+            return max(temp_c, end_c)
+        return temp_c + self.heat_rate_c_per_s * compute_s
+
+    def advance_thermal(
+        self, temp_c: float, dt_s: float, is_computing: bool
+    ) -> tuple[float, float, float]:
+        """Advance thermal state over `dt_s` and return `(next_temp_c, peak_temp_c, over_temp_s)`."""
+        if self.thermal_model is not None:
+            board_power_w = self.p_idle_w + (self.p_compute_w if is_computing else 0.0)
+            task_frac = 1.0 if is_computing else 0.0
+            return self.thermal_model.advance(
+                temp_c, board_power_w, dt_s, self.t_max_c, task_fraction=task_frac
+            )
+
+        t0 = temp_c
+        over_s = 0.0
+        if is_computing:
+            rate = self.heat_rate_c_per_s
+            t1 = t0 + rate * dt_s
+            peak_c = max(t0, t1)
+            if rate > 0:
+                if t0 >= self.t_max_c:
+                    over_s = dt_s
+                elif t1 > self.t_max_c:
+                    over_s = (t1 - self.t_max_c) / rate
+            elif t0 > self.t_max_c:
+                over_s = dt_s
+            return t1, peak_c, over_s
+
+        rate = self.cool_rate_c_per_s
+        t1 = max(self.t_amb_c, t0 - rate * dt_s)
+        peak_c = t0
+        if rate > 0:
+            if t0 > self.t_max_c:
+                if t1 >= self.t_max_c:
+                    over_s = dt_s
+                else:
+                    over_s = (t0 - self.t_max_c) / rate
+        elif t0 > self.t_max_c:
+            over_s = dt_s
+        return t1, peak_c, over_s
 
 
 @dataclass(frozen=True)
@@ -277,7 +414,10 @@ class Scenario:
         else:
             raise ValueError("Scenario requires horizon_s or end_utc")
 
-        sat = SatelliteConfig(**data["satellite"])
+        sat_raw = dict(data["satellite"])
+        if isinstance(sat_raw.get("thermal_model"), dict):
+            sat_raw["thermal_model"] = FirstOrderThermalModel(**sat_raw["thermal_model"])
+        sat = SatelliteConfig(**sat_raw)
         windows = tuple(
             sorted(
                 (ContactWindow.from_dict(w, epoch_utc) for w in data["windows"]),

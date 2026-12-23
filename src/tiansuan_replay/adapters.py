@@ -18,6 +18,7 @@ from .models import (
     BYTE_EPS,
     TIME_EPS,
     ContactWindow,
+    FirstOrderThermalModel,
     SatelliteConfig,
     Scenario,
     TaskSpec,
@@ -65,8 +66,8 @@ def _pick_column(fieldnames: Sequence[str], candidates: Sequence[str], label: st
 def inspect_a1_telemetry_csv(csv_path: str | Path) -> dict[str, Any]:
     """Read and validate an A1 telemetry time-series CSV.
 
-    Supports Group-A minimum handoff fields:
-    device, UTC timestamp, temperature (°C), power (W), data source, missing flag.
+    Supports both A1's 19-column BUPT-1 cleaned telemetry (`a4_sample.csv` / `telemetry.csv`)
+    and Group-A minimum 6-column handoff tables.
     """
     path = Path(csv_path)
     with path.open("r", encoding="utf-8", newline="") as fh:
@@ -78,15 +79,39 @@ def inspect_a1_telemetry_csv(csv_path: str | Path) -> dict[str, Any]:
         ts_col = _pick_column(
             fields, ("timestamp_utc", "utc_time", "time_utc"), "A1 UTC timestamp"
         )
-        temp_col = _pick_column(fields, ("temp_c", "temperature_c"), "A1 temperature")
-        pwr_col = _pick_column(fields, ("power_w", "power"), "A1 power")
-        src_col = _pick_column(fields, ("data_source", "source"), "A1 data source")
-        miss_col = _pick_column(fields, ("is_missing", "missing"), "A1 missing flag")
+        temp_col = _pick_column(
+            fields, ("chip_temp_c", "temp_c", "temperature_c"), "A1 temperature"
+        )
+        pwr_col = _pick_column(
+            fields,
+            ("estimated_power_w", "estimated_input_power_w", "power_w", "power"),
+            "A1 power",
+        )
+        src_col = _pick_column(fields, ("source", "data_source"), "A1 data source")
+        miss_col = _pick_column(
+            fields, ("telemetry_missing", "is_missing", "missing"), "A1 missing flag"
+        )
+
+        chip_miss_col = "chip_temp_missing" if "chip_temp_missing" in fields else None
+        cur_miss_col = "input_current_missing" if "input_current_missing" in fields else None
+        surf_col = "surface_temp_c" if "surface_temp_c" in fields else None
+        surf_miss_col = "surface_temp_missing" if "surface_temp_missing" in fields else None
+        task_act_col = "task_active" if "task_active" in fields else None
+        pwr_src_col = "power_source" if "power_source" in fields else None
+        exp_col = "experiment_id" if "experiment_id" in fields else None
+        wkl_col = "workload" if "workload" in fields else None
 
         total_rows = 0
         missing_rows = 0
+        missing_chip_temp_rows = 0
+        missing_power_rows = 0
+        missing_surface_temp_rows = 0
+        task_active_rows = 0
         devices: set[str] = set()
         sources: set[str] = set()
+        power_sources: set[str] = set()
+        experiments: set[str] = set()
+        workloads: set[str] = set()
         epochs: list[float] = []
         temps: list[float] = []
         powers: list[float] = []
@@ -117,20 +142,65 @@ def inspect_a1_telemetry_csv(csv_path: str | Path) -> dict[str, Any]:
             src = row[src_col].strip()
             if src:
                 sources.add(src)
+            if pwr_src_col and row[pwr_src_col].strip():
+                power_sources.add(row[pwr_src_col].strip())
+            if exp_col and row[exp_col].strip():
+                experiments.add(row[exp_col].strip())
+            if wkl_col and row[wkl_col].strip():
+                workloads.add(row[wkl_col].strip())
 
-            is_missing = _parse_bool(row[miss_col])
+            row_missing = _parse_bool(row[miss_col])
             temp_raw = row[temp_col].strip()
             pwr_raw = row[pwr_col].strip()
-            if is_missing or not temp_raw or not pwr_raw:
+
+            chip_missing = (
+                row_missing
+                or (
+                    _parse_bool(row[chip_miss_col])
+                    if (chip_miss_col and row[chip_miss_col].strip())
+                    else False
+                )
+                or not temp_raw
+            )
+            pwr_missing = (
+                row_missing
+                or (
+                    _parse_bool(row[cur_miss_col])
+                    if (cur_miss_col and row[cur_miss_col].strip())
+                    else False
+                )
+                or not pwr_raw
+            )
+
+            if row_missing or chip_missing or pwr_missing:
                 missing_rows += 1
-            if temp_raw:
+            if chip_missing:
+                missing_chip_temp_rows += 1
+            if pwr_missing:
+                missing_power_rows += 1
+
+            if surf_col is not None:
+                surf_raw = row[surf_col].strip()
+                surf_flag = (
+                    _parse_bool(row[surf_miss_col])
+                    if (surf_miss_col and row[surf_miss_col].strip())
+                    else False
+                )
+                if row_missing or surf_flag or not surf_raw:
+                    missing_surface_temp_rows += 1
+
+            if task_act_col and row[task_act_col].strip():
+                if _parse_bool(row[task_act_col]):
+                    task_active_rows += 1
+
+            if temp_raw and not chip_missing:
                 val_t = float(temp_raw)
                 if not isfinite(val_t):
                     raise ValueError(f"{path}:{line_no}: non-finite temperature {temp_raw!r}")
                 temps.append(val_t)
-                if not is_missing and first_valid_temp_c is None:
+                if first_valid_temp_c is None:
                     first_valid_temp_c = val_t
-            if pwr_raw:
+            if pwr_raw and not pwr_missing:
                 val_p = float(pwr_raw)
                 if not isfinite(val_p) or val_p < 0:
                     raise ValueError(f"{path}:{line_no}: invalid power {pwr_raw!r}")
@@ -139,12 +209,14 @@ def inspect_a1_telemetry_csv(csv_path: str | Path) -> dict[str, Any]:
     deltas = [b - a for a, b in zip(epochs, epochs[1:]) if b - a > TIME_EPS]
     granularity_s = median(deltas) if deltas else None
 
-    return {
+    result: dict[str, Any] = {
         "telemetry_csv": path.name,
         "devices": sorted(devices),
         "data_sources": sorted(sources),
         "total_rows": total_rows,
         "missing_rows": missing_rows,
+        "missing_chip_temp_rows": missing_chip_temp_rows,
+        "missing_power_rows": missing_power_rows,
         "valid_temp_rows": len(temps),
         "valid_power_rows": len(powers),
         "start_utc": start_utc,
@@ -153,19 +225,43 @@ def inspect_a1_telemetry_csv(csv_path: str | Path) -> dict[str, Any]:
         "initial_valid_temp_c": first_valid_temp_c,
         "temp_range_c": [min(temps), max(temps)] if temps else None,
         "power_range_w": [min(powers), max(powers)] if powers else None,
+        "mean_valid_power_w": round(sum(powers) / len(powers), 6) if powers else None,
     }
+    if surf_col is not None:
+        result["missing_surface_temp_rows"] = missing_surface_temp_rows
+    if task_act_col is not None:
+        result["task_active_rows"] = task_active_rows
+    if power_sources:
+        result["power_sources"] = sorted(power_sources)
+    if experiments:
+        result["experiments"] = sorted(experiments)
+    if workloads:
+        result["workloads"] = sorted(workloads)
+    return result
+
+
+def _is_rc_model_entry(obj: Any) -> bool:
+    return (
+        isinstance(obj, dict)
+        and "retention" in obj
+        and "power_coeff" in obj
+        and "intercept" in obj
+    )
 
 
 def load_a1_satellite_config(
     config_path: str | Path,
     *,
     telemetry_csv_path: str | Path | None = None,
+    device: str | None = None,
     overrides: dict[str, Any] | None = None,
 ) -> tuple[SatelliteConfig, dict[str, Any]]:
-    """Load satellite power & thermal parameters from an A1 model JSON (or synthetic placeholder).
+    """Load satellite power & thermal parameters from an A1 model JSON.
 
-    If `telemetry_csv_path` is provided, validates the telemetry table and uses its first
-    non-missing temperature when `t_init_c` is omitted from the model file.
+    Auto-detects three schemas:
+    1. A1 Week-2 single-device handoff JSON (`outputs/week2/model.json`)
+    2. A1 dual-device BUPT-1 fitted model dictionary (`outputs/model/models.json`)
+    3. Synthetic/legacy satellite config JSON (`data/week2/a1_synthetic_thermal.json`)
     """
     path = Path(config_path)
     with path.open("r", encoding="utf-8") as fh:
@@ -175,8 +271,205 @@ def load_a1_satellite_config(
     if telemetry_csv_path is not None:
         telemetry_summary = inspect_a1_telemetry_csv(telemetry_csv_path)
 
+    ovr = dict(overrides) if overrides else {}
+    warnings_list: list[str] = []
+
+    # Branch A: Real A1 fitted first-order RC model (single-device or multi-device map).
+    rc_entry: dict[str, Any] | None = None
+    dev_id: str | None = None
+    if _is_rc_model_entry(raw):
+        dev_id = str(raw.get("device", device or "unknown"))
+        if device is not None and dev_id != device:
+            raise ValueError(
+                f"{path}: requested device={device!r}, but single-device model is for {dev_id!r}"
+            )
+        rc_entry = raw
+    elif isinstance(raw, dict) and "satellite" not in raw and raw and all(
+        _is_rc_model_entry(v) for v in raw.values()
+    ):
+        if device is not None:
+            if device not in raw:
+                raise ValueError(
+                    f"{path}: device={device!r} not found; available devices: {sorted(raw.keys())}"
+                )
+            dev_id = device
+        elif (
+            telemetry_summary is not None
+            and len(telemetry_summary["devices"]) == 1
+            and telemetry_summary["devices"][0] in raw
+        ):
+            dev_id = telemetry_summary["devices"][0]
+        elif len(raw) == 1:
+            dev_id = next(iter(raw.keys()))
+        else:
+            raise ValueError(
+                f"{path}: multi-device A1 models.json requires `device` parameter; "
+                f"available: {sorted(raw.keys())}"
+            )
+        rc_entry = dict(raw[dev_id])
+
+    if rc_entry is not None:
+        assert dev_id is not None
+        if telemetry_summary is not None and dev_id not in telemetry_summary["devices"]:
+            raise ValueError(
+                f"{path}: model device {dev_id!r} does not match telemetry devices "
+                f"{telemetry_summary['devices']}"
+            )
+
+        if "step_s" in rc_entry and rc_entry["step_s"] is not None:
+            step_s = float(rc_entry["step_s"])
+        else:
+            step_s = float(rc_entry.get("step_minutes", 1.0)) * 60.0
+
+        rc_model = FirstOrderThermalModel(
+            retention=float(rc_entry["retention"]),
+            power_coeff=float(rc_entry["power_coeff"]),
+            intercept=float(rc_entry["intercept"]),
+            step_s=step_s,
+            task_coeff=float(rc_entry.get("task_coeff", 0.0)),
+            device=dev_id,
+        )
+
+        # Resolve device idle, active compute, and satellite radio power parameters.
+        if "p_idle_w" in ovr and ovr["p_idle_w"] is not None:
+            p_idle_w = float(ovr["p_idle_w"])
+        elif rc_entry.get("training_power_min_w") is not None:
+            p_idle_w = float(rc_entry["training_power_min_w"])
+        else:
+            p_idle_w = 3.5
+            warnings_list.append(
+                f"p_idle_w not in A1 {path.name}; defaulted to {p_idle_w} W"
+            )
+
+        if "p_compute_w" in ovr and ovr["p_compute_w"] is not None:
+            p_compute_w = float(ovr["p_compute_w"])
+        elif (
+            telemetry_summary is not None
+            and telemetry_summary.get("mean_valid_power_w") is not None
+        ):
+            p_compute_w = max(0.0, float(telemetry_summary["mean_valid_power_w"]) - p_idle_w)
+        elif rc_entry.get("training_power_p95_w") is not None:
+            p_compute_w = max(0.0, float(rc_entry["training_power_p95_w"]) - p_idle_w)
+        else:
+            p_compute_w = 4.5
+
+        p_tx_w = float(ovr.get("p_tx_w", 4.0))
+
+        # Resolve initial chip temperature.
+        if ovr.get("t_init_c") is not None:
+            t_init_c = float(ovr["t_init_c"])
+        elif (
+            telemetry_summary is not None
+            and telemetry_summary["initial_valid_temp_c"] is not None
+        ):
+            t_init_c = float(telemetry_summary["initial_valid_temp_c"])
+        else:
+            t_init_c = rc_model.equilibrium_temp_c(p_idle_w)
+            warnings_list.append(
+                f"t_init_c omitted and no telemetry CSV provided; initialized to idle equilibrium {t_init_c:.2f} C"
+            )
+
+        # Resolve chip overheat threshold t_max_c.
+        a1_thresh = rc_entry.get("chip_threshold_c")
+        if ovr.get("t_max_c") is not None:
+            t_max_c = float(ovr["t_max_c"])
+            if a1_thresh is None:
+                warnings_list.append(
+                    f"A1 chip_threshold_c is null for {dev_id} (no public chip threshold); "
+                    f"using scenario-configured t_max_c={t_max_c:g} C"
+                )
+        elif a1_thresh is not None:
+            t_max_c = float(a1_thresh)
+        else:
+            raise ValueError(
+                f"{path}: A1 model for {dev_id!r} has chip_threshold_c=null; "
+                "specify `t_max_c` in scenario overrides"
+            )
+
+        # Check configured board powers against A1 validated training power range.
+        p_min = rc_entry.get("training_power_min_w")
+        p_max = rc_entry.get("training_power_max_w")
+        if p_min is not None and p_max is not None:
+            p_min_f, p_max_f = float(p_min), float(p_max)
+            active_board_w = p_idle_w + p_compute_w
+            if p_idle_w < p_min_f - 1e-9 or p_idle_w > p_max_f + 1e-9:
+                warnings_list.append(
+                    f"Configured idle power {p_idle_w:g} W is outside A1 {dev_id} "
+                    f"training range [{p_min_f:.2f}, {p_max_f:.2f}] W"
+                )
+            if active_board_w < p_min_f - 1e-9 or active_board_w > p_max_f + 1e-9:
+                warnings_list.append(
+                    f"Configured active board power (p_idle_w + p_compute_w = {active_board_w:g} W) "
+                    f"is outside A1 {dev_id} training range [{p_min_f:.2f}, {p_max_f:.2f}] W"
+                )
+
+        sat = SatelliteConfig(
+            p_idle_w=p_idle_w,
+            p_compute_w=p_compute_w,
+            p_tx_w=p_tx_w,
+            t_init_c=t_init_c,
+            t_amb_c=float(ovr.get("t_amb_c", rc_model.equilibrium_temp_c(p_idle_w))),
+            t_max_c=t_max_c,
+            heat_rate_c_per_s=0.0,
+            cool_rate_c_per_s=0.0,
+            initial_energy_j=(
+                float(ovr["initial_energy_j"])
+                if ovr.get("initial_energy_j") is not None
+                else None
+            ),
+            reserve_energy_j=float(ovr.get("reserve_energy_j", 0.0)),
+            nominal_tx_rate_bytes_per_s=float(
+                ovr.get("nominal_tx_rate_bytes_per_s", 1_000_000.0)
+            ),
+            thermal_model=rc_model,
+        )
+
+        gap_notes: list[str] = []
+        if a1_thresh is None:
+            gap_notes.append(
+                f"A1 {dev_id} has no public chip overheat threshold (paper 30 C applies to surface sensor)."
+            )
+        gap_notes.append(
+            "A1 telemetry records total board input power (idle + compute) at 1 Hz and does not include satellite RF transmitter power p_tx_w or battery capacity."
+        )
+
+        provenance: dict[str, Any] = {
+            "config_file": path.name,
+            "device_id": dev_id,
+            "model_type": "a1_first_order_rc",
+            "prediction_step_s": step_s,
+            "thermal_parameters": {
+                "retention": rc_model.retention,
+                "power_coeff": rc_model.power_coeff,
+                "intercept": rc_model.intercept,
+                "task_coeff": rc_model.task_coeff,
+                "idle_equilibrium_c": round(rc_model.equilibrium_temp_c(p_idle_w), 4),
+                "active_equilibrium_c": round(
+                    rc_model.equilibrium_temp_c(p_idle_w + p_compute_w, task_fraction=1.0), 4
+                ),
+            },
+            "data_source": "bupt1_on_orbit_fitted",
+            "experiment": rc_entry.get("experiment"),
+            "training_experiments": rc_entry.get("training_experiments"),
+            "training_workloads": rc_entry.get("training_workloads"),
+            "training_power_range_w": (
+                [float(p_min), float(p_max)]
+                if (p_min is not None and p_max is not None)
+                else None
+            ),
+            "a1_chip_threshold_c": a1_thresh,
+            "upstream_revision": rc_entry.get("revision"),
+            "gap_notes": gap_notes,
+            "warnings": warnings_list,
+        }
+        if ovr:
+            provenance["scenario_overrides"] = ovr
+        if telemetry_summary is not None:
+            provenance["telemetry_inspection"] = telemetry_summary
+        return sat, provenance
+
+    # Branch B: Legacy / synthetic placeholder satellite config JSON.
     sat_block = dict(raw.get("satellite", raw))
-    # Remove non-SatelliteConfig metadata keys if top-level schema was used.
     meta_keys = {
         "schema_version",
         "device_id",
@@ -188,6 +481,8 @@ def load_a1_satellite_config(
         "applicable_devices",
     }
     sat_params = {k: v for k, v in sat_block.items() if k not in meta_keys}
+    if isinstance(sat_params.get("thermal_model"), dict):
+        sat_params["thermal_model"] = FirstOrderThermalModel(**sat_params["thermal_model"])
 
     if (
         sat_params.get("t_init_c") is None
@@ -197,13 +492,13 @@ def load_a1_satellite_config(
         sat_params["t_init_c"] = float(telemetry_summary["initial_valid_temp_c"])
 
     applied_overrides: dict[str, Any] = {}
-    if overrides:
-        for key, val in overrides.items():
+    if ovr:
+        for key, val in ovr.items():
             sat_params[key] = val
             applied_overrides[key] = val
 
     sat = SatelliteConfig(**sat_params)
-    provenance: dict[str, Any] = {
+    provenance = {
         "config_file": path.name,
         "device_id": raw.get("device_id", "unknown"),
         "model_type": raw.get("model_type", "piecewise_linear_rc"),
@@ -211,6 +506,7 @@ def load_a1_satellite_config(
         "data_source": raw.get("data_source", "unspecified"),
         "source_note": raw.get("source_note"),
         "gap_notes": raw.get("gap_notes", []),
+        "warnings": warnings_list,
     }
     if applied_overrides:
         provenance["scenario_overrides"] = applied_overrides
@@ -793,6 +1089,7 @@ def load_scenario(path: str | Path) -> Scenario:
     satellite, a1_prov = load_a1_satellite_config(
         _resolve_path(base_dir, a1_cfg["config_file"]),
         telemetry_csv_path=a1_telem_path,
+        device=a1_cfg.get("device"),
         overrides=a1_cfg.get("overrides"),
     )
 

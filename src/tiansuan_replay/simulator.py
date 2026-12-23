@@ -176,31 +176,9 @@ class ReplaySimulator:
 
         def _advance_thermal(dt: float, is_computing: bool) -> None:
             nonlocal temp_c, peak_temp_c, over_temp_s
-            t0 = temp_c
-            if is_computing:
-                rate = sat.heat_rate_c_per_s
-                t1 = t0 + rate * dt
-                peak_temp_c = max(peak_temp_c, t1)
-                if rate > 0:
-                    if t0 >= sat.t_max_c:
-                        over_temp_s += dt
-                    elif t1 > sat.t_max_c:
-                        over_temp_s += (t1 - sat.t_max_c) / rate
-                elif t0 > sat.t_max_c:
-                    over_temp_s += dt
-                temp_c = t1
-            else:
-                rate = sat.cool_rate_c_per_s
-                t1 = max(sat.t_amb_c, t0 - rate * dt)
-                if rate > 0:
-                    if t0 > sat.t_max_c:
-                        if t1 >= sat.t_max_c:
-                            over_temp_s += dt
-                        else:
-                            over_temp_s += (t0 - sat.t_max_c) / rate
-                elif t0 > sat.t_max_c:
-                    over_temp_s += dt
-                temp_c = t1
+            temp_c, step_peak_c, step_over_s = sat.advance_thermal(temp_c, dt, is_computing)
+            peak_temp_c = max(peak_temp_c, step_peak_c)
+            over_temp_s += step_over_s
 
         def _advance_to(target_t: float) -> None:
             nonlocal now, energy_idle_j, energy_compute_j, energy_tx_j
